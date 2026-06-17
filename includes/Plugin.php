@@ -20,10 +20,18 @@ final class Plugin {
     }
 
     private function setup(): void {
-        // Load Abilities API polyfill if needed (WordPress < 6.9)
-        if (!function_exists('wp_register_ability')) {
-            require_once WP_MCP_ULTIMATE_DIR . 'includes/Compat/AbilitiesApi.php';
-        }
+        // Always load the Abilities API compat layer. Its WP_Ability* class and
+        // wp_*_ability() function definitions are individually guarded with
+        // class_exists/function_exists, so they are harmless no-ops on WordPress
+        // 6.9+ where the Abilities API ships natively. Crucially, this file is
+        // ALSO the only place that fires the wp_abilities_api_categories_init and
+        // wp_abilities_api_init actions on `init`, which is what triggers
+        // Registry to register the abilities. WordPress 7.0 ships wp_register_ability
+        // natively but does NOT fire those action hooks, so loading the file only
+        // when the function is missing left abilities (and therefore MCP tools)
+        // unregistered. Loading it unconditionally fixes that without redefining
+        // anything. See https://github.com/agricidaniel/wp-mcp-ultimate (Plugin.php).
+        require_once WP_MCP_ULTIMATE_DIR . 'includes/Compat/AbilitiesApi.php';
 
         // Register all WordPress abilities
         if (class_exists(Registry::class)) {
